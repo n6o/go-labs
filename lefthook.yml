@@ -1,0 +1,24 @@
+# Check code before committing
+# コミット直前のコードチェック
+pre-commit:
+  # Run in parallel for speed
+  # 高速化のため並列実行
+  parallel: true
+  commands:
+    # Check Go code formatting
+    # Goコードのフォーマットチェック
+    fmt:
+      glob: "*.go"
+      run: golangci-lint run --fix ./... && git add {staged_files}
+
+    # Static analysis (detect basic bugs)
+    # 静的解析
+    lint:
+      glob: "*.go"
+      run: golangci-lint run ./...
+
+    # Run tests
+    # テストの実行
+    test:
+      glob: "*_test.go"
+      run: go test -v ./...
