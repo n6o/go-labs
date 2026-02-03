@@ -2,15 +2,29 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
 
-// NewHandler はアプリケーションの全ルートを設定した http.Handler を返します
-func NewHandler() http.Handler {
-	// Go 1.22 の NewServeMux を使用
+// Server はAPIサーバーの依存関係を保持する構造体です
+type Server struct {
+	store store.Storage
+}
+
+// NewServer は新しいServerインスタンスを作成します
+func NewServer(store store.Storage) *Server {
+	return &Server{
+		store: store,
+	}
+}
+
+// Handler はルーティング設定を行い、http.Handlerを返します
+func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	// ここにルートを定義していきます
-	mux.HandleFunc("GET /health", handleHealthCheck)
+	// ハンドラーが Server のメソッドになったため、s.Function の形で登録します
+	mux.HandleFunc("GET /health", s.handleHealthCheck)
+	mux.HandleFunc("POST /todos", s.handleCreateTodo)
 
 	return mux
 }

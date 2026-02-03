@@ -10,7 +10,7 @@ type HealthResponse struct {
 	Status string `json:"status"`
 }
 
-func handleHealthCheck(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleHealthCheck(w http.ResponseWriter, r *http.Request) {
 	// r: 依頼書を読んで
 	// w: 回答用紙に書き込む
 	slog.Info("health check requested",

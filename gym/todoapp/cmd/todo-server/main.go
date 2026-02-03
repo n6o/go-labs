@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/n6o/go-labs/gym/todoapp/internal/api"
+	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
 
 func main() {
@@ -15,16 +16,19 @@ func main() {
 	// 作成したロガーをデフォルトとして設定
 	slog.SetDefault(logger)
 
+	// 依存関係(Store)の初期化
+	storage := store.NewInMemoryStorage()
+
 	// ルーター（ハンドラー）の取得
-	handler := api.NewHandler()
+	server := api.NewServer(storage)
 
 	// サーバー設定 (Timeoutsの設定は必須)
 	srv := &http.Server{
 		// サーバーがリッスンするTCPアドレスとポート番号
 		// ":8080" は「すべてのネットワークインターフェースのポート8080」を意味します
 		Addr: ":8080",
-		// リクエストを振り分けるルーター(ServeMux)を指定
-		Handler: handler,
+		// リクエストを振り分けるHandlerを指定
+		Handler: server.Handler(), // Server構造体からHandlerを取得
 		// [セキュリティ対策]
 		// リクエストの読み込み(ヘッダー + ボディ)にかける最大時間
 		// データの送信を故意に遅くしてサーバーのリソースを占有する攻撃(Slowloris等)を防ぎます
