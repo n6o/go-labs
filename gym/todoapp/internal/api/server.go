@@ -27,6 +27,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("POST /todos", s.handleCreateTodo)
 	mux.HandleFunc("GET /todos/{id}", s.handleGetTodo)
+	mux.HandleFunc("PUT /todos/{id}", s.handleUpdateTodo)
+	mux.HandleFunc("DELETE /todos/{id}", s.handleDeleteTodo)
 
 	return mux
 }

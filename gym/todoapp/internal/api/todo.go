@@ -89,3 +89,76 @@ func (s *Server) handleGetTodo(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to encode response", "error", err)
 	}
 }
+
+// handleUpdateTodo は既存のTodoを更新します
+func (s *Server) handleUpdateTodo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// IDの取得と検証
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
+
+	// ボディのデコード
+	// Todo構造体をそのまま使いますが、実際は UpdateTodoRequest を別途定義することもあります
+	var todo store.Todo
+	if err := json.NewDecoder(r.Body).Decode(&todo); err != nil {
+		slog.Warn("invalid json body", "error", err)
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	// IDの整合性確保 (URLのIDを強制適用)
+	todo.ID = id
+
+	// Store呼び出し
+	if err := s.store.Update(ctx, &todo); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "Todo not found", http.StatusNotFound)
+			return
+		}
+		slog.Error("failed to update todo", "id", id, "error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	// レスポンス (更新後のデータを返す)
+	// Getを呼び直して最新の状態（CreatedAtなど含む）を返すのが親切です
+	updated, _ := s.store.Get(ctx, id)
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(updated); err != nil {
+		slog.Error("failed to encode response", "error", err)
+	}
+}
+
+// handleDeleteTodo はTodoを削除します
+func (s *Server) handleDeleteTodo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// IDの取得
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
+
+	// Store呼び出し
+	if err := s.store.Delete(ctx, id); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.Error(w, "Todo not found", http.StatusNotFound)
+			return
+		}
+		slog.Error("failed to delete todo", "id", id, "error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	// レスポンス (204 No Content)
+	// ボディは空にします
+	w.WriteHeader(http.StatusNoContent)
+}

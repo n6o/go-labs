@@ -16,6 +16,8 @@ var (
 type Storage interface {
 	Create(ctx context.Context, todo *Todo) error
 	Get(ctx context.Context, id int) (*Todo, error)
+	Update(ctx context.Context, todo *Todo) error
+	Delete(ctx context.Context, id int) error
 }
 
 // InMemoryStorage はメモリ上でデータを管理する実装です
@@ -83,4 +85,51 @@ func (s *InMemoryStorage) Get(ctx context.Context, id int) (*Todo, error) {
 	}
 
 	return todo, nil
+}
+
+// Update は既存のTODOを更新します
+func (s *InMemoryStorage) Update(ctx context.Context, todo *Todo) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
+	// 書き込むので Lock (RLockではない)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// 存在確認
+	existing, ok := s.todos[todo.ID]
+	if !ok {
+		return ErrNotFound
+	}
+
+	// フィールドの更新
+	// IDとCreatedAtは変更せず、タイトルと完了状態だけ更新するロジックにします
+	existing.Title = todo.Title
+	existing.Completed = todo.Completed
+
+	return nil
+}
+
+// Delete は指定されたIDのTODOを削除します
+func (s *InMemoryStorage) Delete(ctx context.Context, id int) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
+	// 書き込むので Lock (RLockではない)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// 存在確認（削除対象がなくても成功とする設計もありますが、今回は404を返すためにチェックします）
+	if _, ok := s.todos[id]; !ok {
+		return ErrNotFound
+	}
+
+	delete(s.todos, id)
+	return nil
 }
