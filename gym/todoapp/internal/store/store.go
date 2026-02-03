@@ -15,6 +15,7 @@ var (
 // 将来的にここを MySQLStorage などに差し替えることができます
 type Storage interface {
 	Create(ctx context.Context, todo *Todo) error
+	Get(ctx context.Context, id int) (*Todo, error)
 }
 
 // InMemoryStorage はメモリ上でデータを管理する実装です
@@ -60,4 +61,26 @@ func (s *InMemoryStorage) Create(ctx context.Context, todo *Todo) error {
 
 	s.nextID++
 	return nil
+}
+
+// Get はIDに対応するTodoを返します
+func (s *InMemoryStorage) Get(ctx context.Context, id int) (*Todo, error) {
+	// タイムアウト等のチェック（Createと同じ）
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
+	// 【重要】読み込みだけなので RLock を使用します
+	// これにより、複数のリクエストが同時に Get を呼んでもブロックしません
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	todo, ok := s.todos[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+
+	return todo, nil
 }

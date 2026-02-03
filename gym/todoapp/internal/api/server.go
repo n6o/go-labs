@@ -24,7 +24,9 @@ func (s *Server) Handler() http.Handler {
 
 	// ハンドラーが Server のメソッドになったため、s.Function の形で登録します
 	mux.HandleFunc("GET /health", s.handleHealthCheck)
+
 	mux.HandleFunc("POST /todos", s.handleCreateTodo)
+	mux.HandleFunc("GET /todos/{id}", s.handleGetTodo)
 
 	return mux
 }

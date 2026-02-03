@@ -2,8 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
@@ -50,5 +52,40 @@ func (s *Server) handleCreateTodo(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(todo); err != nil {
 		slog.Error("failed to encode response", "error", err)
 		// ここでは既に StatusCreated を送っているので http.Error は呼べない
+	}
+}
+
+func (s *Server) handleGetTodo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// パスパラメータの取得
+	idStr := r.PathValue("id")
+
+	// 数値への変換
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		// IDが数字でない場合は 400 Bad Request
+		http.Error(w, "Invalid ID format", http.StatusBadRequest)
+		return
+	}
+
+	// Storeから取得
+	todo, err := s.store.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			// データが無い場合は 404 Not Found
+			http.Error(w, "Todo not found", http.StatusNotFound)
+			return
+		}
+		// その他のエラー（DB接続切れなど）は 500 Internal Server Error
+		slog.Error("failed to get todo", "id", id, "error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	// レスポンス送信
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(todo); err != nil {
+		slog.Error("failed to encode response", "error", err)
 	}
 }
