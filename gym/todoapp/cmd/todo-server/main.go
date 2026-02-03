@@ -1,0 +1,50 @@
+package main
+
+import (
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/n6o/go-labs/gym/todoapp/internal/api"
+)
+
+func main() {
+	// JSONハンドラーを使ったロガーを作成
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// 作成したロガーをデフォルトとして設定
+	slog.SetDefault(logger)
+
+	// ルーター（ハンドラー）の取得
+	handler := api.NewHandler()
+
+	// サーバー設定 (Timeoutsの設定は必須)
+	srv := &http.Server{
+		// サーバーがリッスンするTCPアドレスとポート番号
+		// ":8080" は「すべてのネットワークインターフェースのポート8080」を意味します
+		Addr: ":8080",
+		// リクエストを振り分けるルーター(ServeMux)を指定
+		Handler: handler,
+		// [セキュリティ対策]
+		// リクエストの読み込み(ヘッダー + ボディ)にかける最大時間
+		// データの送信を故意に遅くしてサーバーのリソースを占有する攻撃(Slowloris等)を防ぎます
+		ReadTimeout: 5 * time.Second,
+		// [リソース保護]
+		// レスポンスの書き込み完了までにかける最大時間
+		// 処理が無限ループしたり、クライアントへの送信が詰まった場合に接続を強制切断します
+		WriteTimeout: 10 * time.Second,
+		// [パフォーマンス]
+		// Keep-Alive(接続維持)状態で次のリクエストを待機する最大時間
+		// アイドル状態のコネクションが溜まりすぎてメモリを圧迫するのを防ぎます
+		IdleTimeout: 15 * time.Second,
+		// http.Serverの内部エラーログをslogに流す設定
+		ErrorLog: slog.NewLogLogger(slog.NewJSONHandler(os.Stderr, nil), slog.LevelError),
+	}
+
+	logger.Info("Server starting", "addr", srv.Addr)
+
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		logger.Error("Server failed", "error", err)
+		os.Exit(1)
+	}
+}
