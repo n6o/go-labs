@@ -24,9 +24,11 @@ type UpdateTodoRequest struct {
 func (s *Server) handleCreateTodo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
 	// JSONリクエストボディの読み込み (Decode)
 	var req CreateTodoRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decoder.Decode(&req); err != nil {
 		slog.Warn("invalid json body", "error", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
@@ -103,9 +105,11 @@ func (s *Server) handleUpdateTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
 	// ボディのデコード
 	var req UpdateTodoRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decoder.Decode(&req); err != nil {
 		slog.Warn("invalid json body", "error", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
