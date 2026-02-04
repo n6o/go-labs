@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/n6o/go-labs/gym/todoapp/internal/service"
 	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
 
@@ -13,7 +14,8 @@ func TestHealthCheck(t *testing.T) {
 	t.Parallel()
 
 	st := store.NewInMemoryStorage()
-	server := NewServer(st)
+	svc := service.NewTodoService(st)
+	server := NewServer(svc)
 
 	ts := httptest.NewServer(server.Handler())
 	defer ts.Close()

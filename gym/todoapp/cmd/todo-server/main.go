@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/n6o/go-labs/gym/todoapp/internal/api"
+	"github.com/n6o/go-labs/gym/todoapp/internal/service"
 	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
 
@@ -18,9 +19,10 @@ func main() {
 
 	// 依存関係(Store)の初期化
 	storage := store.NewInMemoryStorage()
+	svc := service.NewTodoService(storage)
 
 	// ルーター（ハンドラー）の取得
-	server := api.NewServer(storage)
+	server := api.NewServer(svc)
 
 	// サーバー設定 (Timeoutsの設定は必須)
 	srv := &http.Server{

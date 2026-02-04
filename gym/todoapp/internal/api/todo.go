@@ -15,10 +15,15 @@ type CreateTodoRequest struct {
 	Title string `json:"title"`
 }
 
+type UpdateTodoRequest struct {
+	Title     string `json:"title"`
+	Completed bool   `json:"completed"`
+}
+
 func (s *Server) handleCreateTodo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// 1. JSONリクエストボディの読み込み (Decode)
+	// JSONリクエストボディの読み込み (Decode)
 	var req CreateTodoRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		slog.Warn("invalid json body", "error", err)
@@ -26,26 +31,21 @@ func (s *Server) handleCreateTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. 入力値バリデーション (簡易版)
-	if req.Title == "" {
-		http.Error(w, "Title is required", http.StatusBadRequest)
-		return
-	}
+	todo, err := s.service.CreateTodo(ctx, req.Title)
 
-	// 3. データモデルへの変換
-	todo := &store.Todo{
-		Title: req.Title,
-	}
-
-	// 4. ストアへの保存 (Create)
-	// r.Context() を渡すことで、クライアント切断時にDB処理もキャンセル可能にします
-	if err := s.store.Create(ctx, todo); err != nil {
+	// エラーのマッピング (Map Error)
+	if err != nil {
+		// エラーの種類を見てステータスコードを変える分岐などがここに来る
+		if err.Error() == "title cannot be empty" {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		slog.Error("failed to create todo", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
-	// 5. レスポンスの作成 (201 Created)
+	// レスポンスの作成 (201 Created)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated) // 200ではなく201を返すのが作法
 
@@ -69,8 +69,8 @@ func (s *Server) handleGetTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Storeから取得
-	todo, err := s.store.Get(ctx, id)
+	// Serviceから取得
+	todo, err := s.service.GetTodo(ctx, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			// データが無い場合は 404 Not Found
@@ -103,19 +103,16 @@ func (s *Server) handleUpdateTodo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// ボディのデコード
-	// Todo構造体をそのまま使いますが、実際は UpdateTodoRequest を別途定義することもあります
-	var todo store.Todo
-	if err := json.NewDecoder(r.Body).Decode(&todo); err != nil {
+	var req UpdateTodoRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		slog.Warn("invalid json body", "error", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
 
-	// IDの整合性確保 (URLのIDを強制適用)
-	todo.ID = id
-
-	// Store呼び出し
-	if err := s.store.Update(ctx, &todo); err != nil {
+	// Service呼び出し
+	updatedTodo, err := s.service.UpdateTodo(ctx, id, req.Title, req.Completed)
+	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			http.Error(w, "Todo not found", http.StatusNotFound)
 			return
@@ -125,12 +122,8 @@ func (s *Server) handleUpdateTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// レスポンス (更新後のデータを返す)
-	// Getを呼び直して最新の状態（CreatedAtなど含む）を返すのが親切です
-	updated, _ := s.store.Get(ctx, id)
-
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(updated); err != nil {
+	if err := json.NewEncoder(w).Encode(updatedTodo); err != nil {
 		slog.Error("failed to encode response", "error", err)
 	}
 }
@@ -147,8 +140,8 @@ func (s *Server) handleDeleteTodo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Store呼び出し
-	if err := s.store.Delete(ctx, id); err != nil {
+	// Service呼び出し
+	if err := s.service.DeleteTodo(ctx, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			http.Error(w, "Todo not found", http.StatusNotFound)
 			return
