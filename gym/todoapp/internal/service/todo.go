@@ -31,13 +31,8 @@ func (s *TodoService) CreateTodo(ctx context.Context, title string) (*store.Todo
 	title = strings.TrimSpace(title)
 
 	// 【ビジネスロジック】空文字は許可しない
-	if title == "" {
-		return nil, errors.New("title cannot be empty")
-	}
-
-	// 【ビジネスロジック】例えば「sleep」というタスクは禁止する、などのルールもここに書く
-	if title == "sleep" {
-		return nil, errors.New("sleeping is not allowed")
+	if err := s.validateTitle(title); err != nil {
+		return nil, err
 	}
 
 	todo := &store.Todo{
@@ -93,7 +88,7 @@ func (s *TodoService) DeleteTodo(ctx context.Context, id int) error {
 func (s *TodoService) validateTitle(title string) error {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return errors.New("title cannot be empty")
+		return ErrEmptyTitle
 	}
 	if len(title) > 100 {
 		return errors.New("title is too long")

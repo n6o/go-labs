@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/n6o/go-labs/gym/todoapp/internal/service"
 	"github.com/n6o/go-labs/gym/todoapp/internal/store"
 )
 
@@ -36,7 +37,7 @@ func (s *Server) handleCreateTodo(w http.ResponseWriter, r *http.Request) {
 	// エラーのマッピング (Map Error)
 	if err != nil {
 		// エラーの種類を見てステータスコードを変える分岐などがここに来る
-		if err.Error() == "title cannot be empty" {
+		if errors.Is(err, service.ErrEmptyTitle) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
