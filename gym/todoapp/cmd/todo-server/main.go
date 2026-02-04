@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"time"
+
+	_ "modernc.org/sqlite"
 
 	"github.com/n6o/go-labs/gym/todoapp/internal/api"
 	"github.com/n6o/go-labs/gym/todoapp/internal/service"
@@ -20,7 +23,19 @@ func main() {
 	slog.SetDefault(logger)
 
 	// 依存関係(Store)の初期化
-	storage := store.NewInMemoryStorage()
+	// storage := store.NewInMemoryStorage()
+	db, err := sql.Open("sqlite", "todo.db")
+	if err != nil {
+		logger.Error("failed to open db", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	storage, err := store.NewSQLiteStorage(db)
+	if err != nil {
+		logger.Error("failed to initialize storage", "error", err)
+		os.Exit(1)
+	}
 	svc := service.NewTodoService(storage)
 
 	// ルーター（ハンドラー）の取得
